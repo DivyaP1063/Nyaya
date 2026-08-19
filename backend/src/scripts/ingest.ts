@@ -1,5 +1,5 @@
 import path from "node:path";
-import { existsSync, copyFileSync, mkdirSync } from "node:fs";
+import { existsSync, copyFileSync, mkdirSync, writeFileSync } from "node:fs";
 import { config, STATUTE_COLLECTION } from "../config.js";
 import { parseStatutePages } from "../ingestion/chunker.js";
 import { embedTexts } from "../ingestion/embedder.js";
@@ -35,11 +35,13 @@ export async function ingestStatute(force = false) {
   if (path.resolve(src) !== path.resolve(dest)) copyFileSync(src, dest);
 
   const pages = await extractPdfPages(dest);
-  log.info({ msg: "pdf_pages", n: pages.length, src });
   const chunks = parseStatutePages(
     pages.map((p) => p.text),
     dest,
   );
+  log.info({ msg: "pdf_pages", n: pages.length, src });
+  mkdirSync(path.resolve("../data/index"), { recursive: true });
+  writeFileSync(path.resolve("../data/index/chunks.json"), JSON.stringify(chunks));
   log.info({ msg: "chunks", n: chunks.length, act: chunks[0]?.act });
   const started = Date.now();
   const vectors = await embedTexts(

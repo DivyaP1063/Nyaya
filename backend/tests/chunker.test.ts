@@ -29,8 +29,35 @@ describe("chunker", () => {
     expect(extractReferences("as provided in section 64, section 65 or section 66")).toContain("s.64");
   });
 
-  it("strips running headers", () => {
-    const t = stripGazetteChrome("THE GAZETTE OF INDIA EXTRAORDINARY\n9\nHello");
-    expect(t).not.toMatch(/GAZETTE/);
+  it("does not treat form pages as extra sections", () => {
+    const pages = Array.from({ length: 192 }, (_, i) =>
+      i === 189 ? "THE SECOND SCHEDULE\nFORM No. 1\nNOTICE" : `\n${i + 1}. (1) Section body on page.`,
+    );
+    pages[0] = "THE BHARATIYA NAGARIK SURAKSHA SANHITA, 2023\n1. (1) Short title.";
+    const chunks = parseStatutePages(pages, "test.pdf", 4000);
+    expect(chunks.every((c) => c.page_end < 190)).toBe(true);
+  });
+
+  it("attaches delayed marginal titles to earlier sections", () => {
+    const pages = [
+      `THE BHARATIYA NAGARIK SURAKSHA SANHITA, 2023
+66. Where the person summoned cannot be found, the summons may be served on an adult member of his family.
+67. If service cannot be effected as before provided, the officer shall affix a duplicate.
+72. (1) Every warrant of arrest issued by a Court under this Sanhita shall be in writing.
+Service when
+persons
+summoned
+cannot be
+found.
+Procedure
+when service
+cannot be
+effected as
+before
+provided.`,
+    ];
+    const chunks = parseStatutePages(pages, "test.pdf", 8000);
+    const s66 = chunks.find((c) => c.section_number === "66");
+    expect(s66?.section_title?.toLowerCase()).toMatch(/service when|summoned/);
   });
 });

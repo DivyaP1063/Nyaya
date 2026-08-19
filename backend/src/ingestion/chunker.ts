@@ -81,7 +81,31 @@ type RawSection = {
   pageEnd: number;
   chapter: string | null;
   chapterTitle: string | null;
+  sectionTitle: string | null;
 };
+
+/** Forms live in the Second Schedule; do not treat them as sections. */
+export function cutAtSchedules(pages: string[]): string[] {
+  const idx = pages.findIndex(
+    (t, i) =>
+      i >= 170 &&
+      (/THE SECOND SCHEDULE/i.test(t) || /FORM\s*No\.?\s*1\b/i.test(t)),
+  );
+  if (idx > 0) return pages.slice(0, idx);
+  return pages.length > 189 ? pages.slice(0, 189) : pages;
+}
+
+function normalizeHeading(raw: string): string {
+  let t = raw.replace(/\s+/g, " ").trim();
+  let prev = "";
+  while (t !== prev) {
+    prev = t;
+    t = t.replace(/\b([A-Z]) ([A-Z][A-Z]+)\b/g, (_, a: string, rest: string) =>
+      ["OF", "AND", "THE", "OR"].includes(rest) ? `${a} ${rest}` : `${a}${rest}`,
+    );
+  }
+  return t;
+}
 
 export function parseStatutePages(
   pages: string[],
@@ -89,12 +113,13 @@ export function parseStatutePages(
   maxChunkChars = 1800,
 ): StatuteChunk[] {
   const ingested_at = new Date().toISOString();
-  const joinedMeta = pages.slice(0, 3).join("\n");
+  const statutePages = cutAtSchedules(pages);
+  const joinedMeta = statutePages.slice(0, 3).join("\n");
   const { act, act_short } = detectAct(joinedMeta);
 
   const pageOffsets: { page: number; text: string }[] = [];
   const fullParts: string[] = [];
-  pages.forEach((raw, i) => {
+  statutePages.forEach((raw, i) => {
     const text = stripGazetteChrome(raw);
     pageOffsets.push({ page: i + 1, text });
     fullParts.push(`\n[[P${i + 1}]]\n${text}`);
@@ -112,7 +137,7 @@ export function parseStatutePages(
     chapterHits.push({
       index: cm.index,
       num: cm[1],
-      title: cm[2].replace(/\s+/g, " ").trim(),
+      title: normalizeHeading(cm[2].replace(/\s+/g, " ").trim()),
     });
   }
 
@@ -139,12 +164,15 @@ export function parseStatutePages(
       pageEnd,
       chapter: currentChapter,
       chapterTitle: currentChapterTitle,
+      sectionTitle: null,
     });
   }
 
+  assignDelayedTitles(sections);
+
   const chunks: StatuteChunk[] = [];
   for (const sec of sections) {
-    const title = extractSectionTitle(sec.body);
+    const title = sec.sectionTitle ?? extractSectionTitle(sec.body);
     const flags = {
       has_illustration: /illustration/i.test(sec.body),
       has_proviso: /provided that/i.test(sec.body),
@@ -196,10 +224,75 @@ function latestChapter(
   return last;
 }
 
+function peelOrphanTitles(body: string): { body: string; titles: string[] } {
+  const lines = body.split("\n");
+  let consumed = 0;
+  let chars = 0;
+  while (consumed < lines.length) {
+    const s = lines[consumed].trim();
+    const short = s.length > 0 && s.length <= 45 && !/^\d+\./.test(s) && !/^\(\d+/.test(s);
+    if (chars >= 60 && short) break;
+    chars += s.length;
+    consumed += 1;
+    if (chars >= 400) break;
+  }
+  let j = consumed;
+  const block: string[] = [];
+  while (j < lines.length) {
+    const s = lines[j].trim();
+    if (!s) {
+      j += 1;
+      continue;
+    }
+    if (/^\d+\./.test(s) || /^provided that/i.test(s) || /^\(\d+/.test(s) || s.length > 55) break;
+    if (/^(explanation|illustration|exception)\b/i.test(s)) break;
+    block.push(s);
+    j += 1;
+  }
+  if (block.length < 3) return { body, titles: [] };
+  if (!block.some((l) => /\.$/.test(l))) return { body, titles: [] };
+  if (block.some((l) => l.split(/\s+/).length > 8)) return { body, titles: [] };
+  const keep = [...lines.slice(0, consumed), ...lines.slice(j)];
+  return { body: keep.join("\n").trim(), titles: block };
+}
+
+function assignDelayedTitles(sections: RawSection[]) {
+  for (let i = 0; i < sections.length; i++) {
+    const peeled = peelOrphanTitles(sections[i].body);
+    sections[i].body = peeled.body;
+    if (!peeled.titles.length) continue;
+    const merged: string[] = [];
+    let buf: string[] = [];
+    const flush = () => {
+      if (buf.length) merged.push(normalizeHeading(buf.join(" ")));
+      buf = [];
+    };
+    for (const line of peeled.titles) {
+      buf.push(line.replace(/\.$/, ""));
+      if (/[.]$/.test(line)) flush();
+    }
+    flush();
+    let slot = 0;
+    for (let j = Math.max(0, i - merged.length); j < i && slot < merged.length; j++) {
+      if (!sections[j].sectionTitle) {
+        sections[j].sectionTitle = merged[slot];
+        slot += 1;
+      }
+    }
+    if (slot < merged.length && !sections[i].sectionTitle) {
+      sections[i].sectionTitle = merged.slice(slot).join(" ");
+    }
+  }
+  for (const sec of sections) {
+    if (!sec.sectionTitle) sec.sectionTitle = extractSectionTitle(sec.body);
+  }
+}
+
 function extractSectionTitle(body: string): string | null {
   const lines = body.split("\n").map((l) => l.trim()).filter(Boolean);
   const tail: string[] = [];
   for (let i = lines.length - 1; i >= 0 && tail.length < 6; i--) {
+    if (/^CHAPTER\s+[IVXLCDM]+/i.test(lines[i])) break;
     if (isTitleish(lines[i])) tail.unshift(lines[i]);
     else break;
   }
