@@ -171,6 +171,7 @@ export function parseStatutePages(
   assignDelayedTitles(sections);
 
   const chunks: StatuteChunk[] = [];
+  let seq = 0;
   for (const sec of sections) {
     const title = sec.sectionTitle ?? extractSectionTitle(sec.body);
     const flags = {
@@ -195,7 +196,7 @@ export function parseStatutePages(
         ...flags,
         page_start: sec.pageStart,
         page_end: sec.pageEnd,
-        chunk_id: `${act_short.toLowerCase()}-s${sec.number}-${String(idx + 1).padStart(3, "0")}`,
+        chunk_id: `${act_short.toLowerCase()}-s${sec.number}-${String(idx + 1).padStart(3, "0")}-${seq++}`,
         source_uri: sourceUri,
         ingested_at,
         references: extractReferences(piece),

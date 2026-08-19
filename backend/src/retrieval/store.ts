@@ -5,7 +5,10 @@ import type { StatuteChunk } from "../ingestion/chunker.js";
 import { log } from "../logger.js";
 import { vectorDbUp } from "../metrics.js";
 
-export const qdrant = new QdrantClient({ url: config.QDRANT_URL });
+export const qdrant = new QdrantClient({
+  url: config.QDRANT_URL,
+  checkCompatibility: false,
+});
 
 export async function ensureCollections(): Promise<void> {
   const names = new Set(

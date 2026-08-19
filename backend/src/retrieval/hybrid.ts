@@ -15,7 +15,17 @@ export function buildMiniSearch(docs: SparseDoc[]): MiniSearch<SparseDoc> {
     storeFields: ["chunk", "text"],
     searchOptions: { boost: { text: 1 }, fuzzy: 0.1, prefix: true },
   });
-  ms.addAll(docs);
+  const seen = new Set<string>();
+  for (const doc of docs) {
+    let id = doc.id;
+    let n = 2;
+    while (seen.has(id)) {
+      id = `${doc.id}-${n}`;
+      n += 1;
+    }
+    seen.add(id);
+    ms.add({ ...doc, id });
+  }
   return ms;
 }
 

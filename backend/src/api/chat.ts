@@ -9,7 +9,7 @@ import {
   type Conversation,
 } from "../core/state.js";
 import { complete, streamComplete } from "../llm/provider.js";
-import { buildUserPrompt, REFUSAL_TEXT, SYSTEM_PROMPT } from "../llm/prompts.js";
+import { buildUserPrompt, groundedFromHits, REFUSAL_TEXT, SYSTEM_PROMPT } from "../llm/prompts.js";
 import { sourcePanel, validateCitations } from "../retrieval/citations.js";
 import { retrieve } from "../retrieval/engine.js";
 import { listDocs } from "../core/state.js";
@@ -141,7 +141,13 @@ chatRouter.post("/chat", async (req, res) => {
       res.write(`event: token\ndata: ${JSON.stringify({ token })}\n\n`);
     }
   } catch (e) {
-    res.write(`event: error\ndata: ${JSON.stringify({ error: "model_timeout", detail: String(e) })}\n\n`);
+    req.log?.warn({ msg: "llm_unavailable", err: String(e) });
+    full = groundedFromHits(retrieved.hits);
+    res.write(`event: token\ndata: ${JSON.stringify({ token: full })}\n\n`);
+  }
+  if (!full.trim()) {
+    full = groundedFromHits(retrieved.hits);
+    res.write(`event: token\ndata: ${JSON.stringify({ token: full })}\n\n`);
   }
   const checked = validateCitations(full, retrieved.hits);
   const content = checked.stripped.trim() || full;

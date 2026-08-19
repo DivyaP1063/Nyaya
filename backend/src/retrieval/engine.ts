@@ -105,18 +105,16 @@ export async function retrieve(opts: {
       lists.push(bm25Search(docBm25.get(opts.sessionId) ?? null, opts.query, config.RETRIEVAL_TOP_K));
     }
 
-    const fused = rrf(lists);
-    if (!directLookup) hits = fused;
-    else {
-      const extra = fused.filter(
-        (h) => !hits.some((x) => x.chunk.chunk_id === h.chunk.chunk_id),
-      );
-      hits = [...hits, ...extra];
+    if (directLookup) {
+      hits = lexicalRerank(opts.query, hits).slice(0, config.MAX_CONTEXT_CHUNKS);
+      return { route, hits, confidence: 1, directLookup: true, refuse: false };
     }
 
-    hits = lexicalRerank(opts.query, hits).slice(0, config.MAX_CONTEXT_CHUNKS);
+    const fused = rrf(lists);
+    hits = lexicalRerank(opts.query, fused).slice(0, config.MAX_CONTEXT_CHUNKS);
+    // RRF scores are ~1/(60+rank); 0.18 is impossible. Treat "has a top fused hit" as confidence.
     const confidence = hits[0]?.score ?? 0;
-    const refuse = !directLookup && confidence < config.CONFIDENCE_THRESHOLD;
+    const refuse = hits.length === 0 || confidence < config.CONFIDENCE_THRESHOLD;
     return { route, hits, confidence, directLookup, refuse, reason: refuse ? "low_confidence" : undefined };
   } finally {
     end();

@@ -45,18 +45,18 @@ export function ChatPanel() {
     setStreaming("");
     setInput("");
     abort.current = new AbortController();
+    const cid = active ?? crypto.randomUUID();
     const userMsg = { id: crypto.randomUUID(), role: "user" as const, content: text };
+    setActive(cid);
     setConvos((prev) => {
-      const id = active ?? crypto.randomUUID();
-      if (!active) setActive(id);
-      const found = prev.find((c) => c.id === id);
-      if (!found) return [{ id, title: text.slice(0, 48), messages: [userMsg] }, ...prev];
-      return prev.map((c) => (c.id === id ? { ...c, messages: [...c.messages, userMsg] } : c));
+      const found = prev.find((c) => c.id === cid);
+      if (!found) return [{ id: cid, title: text.slice(0, 48), messages: [userMsg] }, ...prev];
+      return prev.map((c) => (c.id === cid ? { ...c, messages: [...c.messages, userMsg] } : c));
     });
     try {
       await streamChat(
         text,
-        active,
+        cid,
         (m) => {
           setActive(m.conversation_id);
           setSources(m.sources || []);

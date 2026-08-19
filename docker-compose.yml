@@ -14,7 +14,7 @@ services:
       retries: 10
 
   qdrant:
-    image: qdrant/qdrant:v1.13.2
+    image: qdrant/qdrant:v1.19.1
     restart: unless-stopped
     networks: [nyaya]
     ports:
@@ -33,7 +33,6 @@ services:
     environment:
       QDRANT_URL: http://qdrant:6333
       REDIS_URL: redis://redis:6379
-      LLM_BASE_URL: http://host.docker.internal:11434/v1
       BNS_PDF_PATH: /data/raw/bns.pdf
       FORMS_OUT_DIR: /data/forms
       STATE_DIR: /data/state

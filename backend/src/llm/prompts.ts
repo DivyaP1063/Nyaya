@@ -29,3 +29,16 @@ export function buildUserPrompt(query: string, hits: Hit[], history: { role: str
 
 export const REFUSAL_TEXT =
   "I don’t have enough retrieved authority in this corpus to answer that. I won’t guess from general knowledge. Try a question about a section of the ingested Sanhita, or upload a document and ask about that file.";
+
+export function groundedFromHits(hits: Hit[]): string {
+  if (!hits.length) return REFUSAL_TEXT;
+  const body = hits
+    .slice(0, 4)
+    .map((h) => {
+      const cite = h.chunk.corpus === "statute" ? formatCite(h) : `[User doc p.${h.chunk.page_start}]`;
+      const title = h.chunk.section_title ? ` ${h.chunk.section_title}` : "";
+      return `${cite}${title} (pp. ${h.chunk.page_start}–${h.chunk.page_end})\n\n${h.chunk.text}`;
+    })
+    .join("\n\n---\n\n");
+  return `${body}\n\n_Not legal advice. Quoted from retrieved statute text because the chat model request failed._`;
+}

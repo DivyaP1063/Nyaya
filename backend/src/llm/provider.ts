@@ -64,9 +64,8 @@ export async function* streamComplete(messages: ChatMessage[]): AsyncGenerator<s
     }),
   });
   if (!res.ok || !res.body) {
-    const fallback = await complete(messages);
-    yield fallback.text;
-    return;
+    const body = res.ok ? "empty body" : await res.text();
+    throw new Error(`LLM ${res.status}: ${body.slice(0, 400)}`);
   }
   const reader = res.body.getReader();
   const decoder = new TextDecoder();

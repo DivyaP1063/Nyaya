@@ -1,4 +1,14 @@
 import { z } from "zod";
+import { config as loadEnv } from "dotenv";
+import path from "node:path";
+import { existsSync } from "node:fs";
+
+const envFile = existsSync(path.resolve("../.env"))
+  ? path.resolve("../.env")
+  : existsSync(path.resolve(".env"))
+    ? path.resolve(".env")
+    : undefined;
+if (envFile) loadEnv({ path: envFile, override: true });
 
 const Env = z.object({
   NODE_ENV: z.string().default("development"),
@@ -21,7 +31,7 @@ const Env = z.object({
   EMBEDDING_DIM: z.coerce.number().default(384),
   RETRIEVAL_TOP_K: z.coerce.number().default(20),
   RERANK_TOP_K: z.coerce.number().default(8),
-  CONFIDENCE_THRESHOLD: z.coerce.number().default(0.18),
+  CONFIDENCE_THRESHOLD: z.coerce.number().default(0.01),
   MAX_CONTEXT_CHUNKS: z.coerce.number().default(8),
   MAX_UPLOAD_MB: z.coerce.number().default(20),
   ALLOWED_MIME: z.string().default("application/pdf"),

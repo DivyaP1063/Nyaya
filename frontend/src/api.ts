@@ -118,6 +118,11 @@ export async function streamChat(
         full += data.token;
         onToken(data.token);
       }
+      if (ev === "error") {
+        const msg = data.detail || data.error || "model error";
+        full += full ? "" : `Error: ${msg}`;
+        onToken(full.startsWith("Error") ? "" : `Error: ${msg}`);
+      }
       if (ev === "done") onDone(data.content || full);
     }
   }

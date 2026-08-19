@@ -18,7 +18,7 @@ Dense (Qdrant cosine) + MiniSearch BM25 fused with RRF (k=60). Statute queries l
 
 ## Confidence / refusal
 
-`CONFIDENCE_THRESHOLD=0.18` on fused RRF scores (not cosine). Direct section lookup bypasses the threshold. Heuristic out-of-scope regex (Ohio, recipes, UK law, “section 103 BNS” when corpus is BNSS) also refuses.
+`CONFIDENCE_THRESHOLD=0.01` on fused RRF scores (typical top hit is ~0.016). Direct section lookup still bypasses fusion. Out-of-scope regex (Ohio, recipes, UK law) also refuses.
 
 ## Session model
 
