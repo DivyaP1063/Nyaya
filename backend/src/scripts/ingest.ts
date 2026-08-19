@@ -40,8 +40,8 @@ export async function ingestStatute(force = false) {
     dest,
   );
   log.info({ msg: "pdf_pages", n: pages.length, src });
-  mkdirSync(path.resolve("../data/index"), { recursive: true });
-  writeFileSync(path.resolve("../data/index/chunks.json"), JSON.stringify(chunks));
+  mkdirSync(path.dirname(path.resolve(config.CHUNKS_PATH)), { recursive: true });
+  writeFileSync(path.resolve(config.CHUNKS_PATH), JSON.stringify(chunks));
   log.info({ msg: "chunks", n: chunks.length, act: chunks[0]?.act });
   const started = Date.now();
   const vectors = await embedTexts(

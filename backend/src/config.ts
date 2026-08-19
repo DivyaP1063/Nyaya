@@ -29,6 +29,8 @@ const Env = z.object({
   FORMS_OUT_DIR: z.string().default("../data/forms"),
   FORMS_PAGE_START: z.coerce.number().default(190),
   FORMS_PAGE_END: z.coerce.number().default(249),
+  CHUNKS_PATH: z.string().default("../data/index/chunks.json"),
+  STATE_DIR: z.string().default("../data/state"),
   RATE_LIMIT_CHAT_PER_MIN: z.coerce.number().default(20),
   RATE_LIMIT_UPLOAD_PER_MIN: z.coerce.number().default(5),
 });

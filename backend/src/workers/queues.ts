@@ -101,7 +101,7 @@ export function createIngestWorker() {
 }
 
 export async function ensureUploadDir(sessionId: string, documentId: string) {
-  const dir = path.resolve(process.env.STATE_DIR || "../data/state", sessionId, "uploads", documentId);
+  const dir = path.resolve(config.STATE_DIR, sessionId, "uploads", documentId);
   await mkdir(dir, { recursive: true });
   return dir;
 }

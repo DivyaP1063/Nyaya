@@ -21,11 +21,21 @@ Two-panel app: **Chat** (RAG with citations) and **Forms** (statutory forms extr
 
 Prerequisites: Docker Desktop, Node 20+, (optional) [Ollama](https://ollama.com) with `ollama pull llama3.1:8b`.
 
+Local backend (recommended while developing on Windows):
+
 ```bash
-git clone <your-fork-url>
-cd DhronAI
 cp .env.example .env
-# Put the assignment PDF at repo root as "BNS bare act 2023.pdf" (already in this workspace)
+docker compose up -d qdrant redis
+cp "BNS bare act 2023.pdf" data/raw/bns.pdf
+cd backend && npm install && npm run extract-forms && npm run ingest && npm run dev
+cd frontend && npm install && npm run dev
+```
+
+`.env` uses `127.0.0.1` for Qdrant/Redis/Ollama so Node on the host can reach them. `docker compose` still overrides those URLs inside the API/worker containers.
+
+Full stack:
+
+```bash
 docker compose up --build
 ```
 

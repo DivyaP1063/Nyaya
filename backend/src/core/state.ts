@@ -1,8 +1,9 @@
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
+import { config } from "../config.js";
 
-const ROOT = process.env.STATE_DIR || path.resolve("../data/state");
+const ROOT = config.STATE_DIR;
 
 export type Conversation = {
   id: string;
