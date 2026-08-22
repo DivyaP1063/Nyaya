@@ -17,7 +17,9 @@ backend/.cache/
 huggingface/
 *.pdf
 !docs/**
-eval/results/
+eval/results/*
+!eval/results/.gitkeep
+!eval/results/*.json
 frontend/dist/
 .idea/
 .vscode/

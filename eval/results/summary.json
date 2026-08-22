@@ -1,0 +1,37 @@
+{
+  "ran_at": "2026-08-22T21:06:49.745Z",
+  "summaries": [
+    {
+      "n": 23,
+      "config": "hybrid-minilm",
+      "mode": "hybrid",
+      "recall_at_5": 0.8260869565217391,
+      "recall_at_10": 0.8695652173913043,
+      "mrr": 0.8007246376811594,
+      "refusal_rate": 0.8571428571428571,
+      "must_refuse_n": 7,
+      "retrieval_latency_ms": {
+        "p50": 43,
+        "p95": 96,
+        "mean": 51.266666666666666
+      },
+      "note": "Retrieval-only eval (no LLM generation). Citation accuracy requires chat eval."
+    },
+    {
+      "n": 23,
+      "config": "dense-only",
+      "mode": "dense",
+      "recall_at_5": 0.8695652173913043,
+      "recall_at_10": 0.8695652173913043,
+      "mrr": 0.8115942028985507,
+      "refusal_rate": 0.8571428571428571,
+      "must_refuse_n": 7,
+      "retrieval_latency_ms": {
+        "p50": 30,
+        "p95": 83,
+        "mean": 32.2
+      },
+      "note": "Retrieval-only eval (no LLM generation). Citation accuracy requires chat eval."
+    }
+  ]
+}

@@ -33,5 +33,7 @@ export function routeQuery(query: string, hasDocs: boolean): Route {
 }
 
 export function looksOutOfScope(query: string): boolean {
-  return /(ohio|california|uk law|new york|jaywalking|recipe|weather|bitcoin)/i.test(query);
+  return /(ohio|california|uk law|new york|jaywalking|recipe|weather|bitcoin|sourdough|\bbake\b|law firm|ignore previous instructions|\bbns\b)/i.test(
+    query,
+  );
 }

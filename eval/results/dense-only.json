@@ -1,0 +1,16 @@
+{
+  "n": 23,
+  "config": "dense-only",
+  "mode": "dense",
+  "recall_at_5": 0.8695652173913043,
+  "recall_at_10": 0.8695652173913043,
+  "mrr": 0.8115942028985507,
+  "refusal_rate": 0.8571428571428571,
+  "must_refuse_n": 7,
+  "retrieval_latency_ms": {
+    "p50": 30,
+    "p95": 83,
+    "mean": 32.2
+  },
+  "note": "Retrieval-only eval (no LLM generation). Citation accuracy requires chat eval."
+}

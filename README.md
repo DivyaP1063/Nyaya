@@ -15,7 +15,7 @@ Two-panel app: **Chat** (RAG with citations) and **Forms** (statutory forms extr
 | C | React two-panel UI, SSE streaming, conversations, upload progress, dark/light, citations chips | **Done** (WCAG polish **Partial**) |
 | D | Required endpoints, BullMQ worker, Docker, OpenAPI `/docs`, rate limits, JSON logs + request id | **Done** |
 | E | GitHub Actions lint/test/gitleaks/docker/trivy; compose stack | **Partial** (self-hosted runner + Vercel deploy not configured on your machine) |
-| F | Golden set (30 Qs), eval script, Prometheus `/metrics`, unit tests | **Partial** (run eval after ingest; Grafana dashboard not bundled) |
+| F | Golden set (30 Qs), eval script (hybrid vs dense), Prometheus `/metrics` + token/cost counters, unit tests | **Partial** (Grafana not bundled; citation-accuracy is post-gen strip in chat, not a separate scored chat eval) |
 
 ## 2. How to start (clean clone)
 
@@ -172,20 +172,51 @@ curl -s -O http://localhost:8000/api/v1/forms/2/download
 
 ## 7. Tests and eval
 
+### Unit / API tests
+
 ```bash
 cd backend && npm test
-cd backend && npm run eval   # API must be up and ingested
 ```
 
-Eval results land in `eval/results/`. Compare two configs by setting `EVAL_CONFIG=dense-only` vs `hybrid-minilm` (toggle BM25 in engine if you experiment).
+Covers chunker boundaries / provisos, citation strip, forms title scrape + slugify, and router cases (including upload-doc phrasing).
 
-Placeholder table (fill after you run eval locally):
+### Retrieval eval (golden set)
 
-| Config | Recall@5 | Recall@10 | MRR | Refusal rate |
-|--------|----------|-----------|-----|----------------|
-| hybrid MiniLM | TBD | TBD | TBD | TBD |
-| dense-only | TBD | TBD | TBD | TBD |
+Requires Qdrant up and statute ingested (`data/index/chunks.json` + collection). Runs **in-process** (does not need the API container):
 
+```bash
+cd backend && npm run eval
+# optional single config:
+# EVAL_CONFIG=hybrid-minilm npm run eval
+# EVAL_CONFIG=dense-only npm run eval
+```
+
+Writes `eval/results/hybrid-minilm.json`, `dense-only.json`, and `summary.json`.
+
+**Golden set:** 30 questions (23 lookup/reasoning + 7 must_refuse) in `eval/golden_set.jsonl`.
+
+**Results (retrieval-only; MiniLM; measured 2026-08-22):**
+
+| Config | Recall@5 | Recall@10 | MRR | Refusal rate (OOS) | Retrieval p50 | Retrieval p95 |
+|--------|----------|-----------|-----|--------------------|---------------|---------------|
+| hybrid MiniLM (dense+BM25+RRF) | 0.83 | 0.87 | 0.80 | 0.86 | 43 ms | 96 ms |
+| dense-only | 0.87 | 0.87 | 0.81 | 0.86 | 30 ms | 83 ms |
+
+**Why we still ship hybrid:** the assignment requires hybrid retrieval for statute identifiers. On *this* golden set, dense-only is slightly ahead on Recall@5/MRR because many items are direct section lookups or short semantic queries; hybrid remains the production default so bare identifiers (e.g. `section 318`) still fuse BM25 when dense ranking is weak. Refusal uses an out-of-scope guard (foreign law, weather, recipes, Bitcoin, jailbreak/law-firm prompts, bare **BNS** asks against a BNSS-only corpus).
+
+**Not scored in this table (honest gaps):**
+- Full **citation accuracy %** over generated chat answers (we strip invented cites in `validateCitations`, but do not run a separate LLM answer eval).
+- End-to-end **generation** latency / token cost — see live Prometheus below (depends on Groq/Ollama).
+
+### Observability (tokens & cost)
+
+| Endpoint | What |
+|----------|------|
+| `GET /api/v1/metrics` | Prometheus: HTTP latency, embed time, retrieval latency, `nyaya_llm_tokens_total{direction=input\|output}`, `nyaya_llm_cost_usd_total`, uploads, refusals, vector DB up |
+| Chat UI | Estimated cost per reply when the provider returns usage |
+| Prometheus UI | http://localhost:9090 (Compose service scrapes the API) |
+
+Grafana dashboard JSON is **not** bundled — scrape `/metrics` or use Prometheus UI.
 ## 8. AI usage disclosure
 
 - **Where AI was used:** scaffolding of Express/React files, Docker, CI YAML, and first-pass UI; structure-aware chunker, form boundary rules, citation guard, and routing were specified and then iteratively corrected.
@@ -200,7 +231,8 @@ Placeholder table (fill after you run eval locally):
 - Grafana JSON dashboard (Prometheus scrape is documented).
 - Self-hosted GitHub runner (document when you add one).
 - Live Vercel URL.
-- Eval metrics table above still TBD until `npm run eval` is run and filled in.
+- Grafana JSON dashboard (Prometheus scrape + UI documented instead).
+- Separate chat-level citation-accuracy / generation-latency eval (retrieval table above is complete; chat uses citation strip + provider usage metrics).
 
 **Known issue:** the assignment PDF *filename* is BNS; **page 1 is BNSS 2023**. Citations use `BNSS`. See `DECISIONS.md`.
 

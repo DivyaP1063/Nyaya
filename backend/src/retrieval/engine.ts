@@ -44,8 +44,11 @@ export async function retrieve(opts: {
   sessionId: string;
   hasDocs: boolean;
   filters?: { chapter?: string; act?: string; section?: string };
+  /** hybrid = dense+BM25+RRF (default); dense = vectors only */
+  mode?: "hybrid" | "dense";
 }): Promise<RetrieveResult> {
   const end = retrievalLatency.startTimer();
+  const mode = opts.mode ?? "hybrid";
   try {
     if (looksOutOfScope(opts.query)) {
       return {
@@ -94,7 +97,9 @@ export async function retrieve(opts: {
       lists.push(
         await denseSearch(STATUTE_COLLECTION, qvec, config.RETRIEVAL_TOP_K, denseFilter),
       );
-      lists.push(bm25Search(statuteBm25, opts.query, config.RETRIEVAL_TOP_K));
+      if (mode === "hybrid") {
+        lists.push(bm25Search(statuteBm25, opts.query, config.RETRIEVAL_TOP_K));
+      }
     }
     if (route === "document" || route === "both") {
       lists.push(
@@ -102,7 +107,9 @@ export async function retrieve(opts: {
           must: [{ key: "session_id", match: { value: opts.sessionId } }],
         }),
       );
-      lists.push(bm25Search(docBm25.get(opts.sessionId) ?? null, opts.query, config.RETRIEVAL_TOP_K));
+      if (mode === "hybrid") {
+        lists.push(bm25Search(docBm25.get(opts.sessionId) ?? null, opts.query, config.RETRIEVAL_TOP_K));
+      }
     }
 
     if (directLookup) {

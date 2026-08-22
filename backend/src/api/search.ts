@@ -13,6 +13,7 @@ searchRouter.post("/search", async (req, res) => {
     sessionId: req.sessionId,
     hasDocs: docs.some((d) => d.status === "ready"),
     filters: req.body?.filters,
+    mode: req.body?.mode === "dense" ? "dense" : "hybrid",
   });
   res.json(result);
 });
