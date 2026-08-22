@@ -111,7 +111,10 @@ export async function retrieve(opts: {
     }
 
     const fused = rrf(lists);
-    hits = lexicalRerank(opts.query, fused).slice(0, config.MAX_CONTEXT_CHUNKS);
+    const reranked = lexicalRerank(opts.query, fused);
+    // Cap document context tighter — full PDF pages blow Groq free-tier TPM (~8k).
+    const cap = route === "document" ? Math.min(4, config.MAX_CONTEXT_CHUNKS) : config.MAX_CONTEXT_CHUNKS;
+    hits = reranked.slice(0, cap);
     // RRF scores are ~1/(60+rank); 0.18 is impossible. Treat "has a top fused hit" as confidence.
     const confidence = hits[0]?.score ?? 0;
     const refuse = hits.length === 0 || confidence < config.CONFIDENCE_THRESHOLD;

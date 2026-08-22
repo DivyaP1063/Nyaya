@@ -1,12 +1,10 @@
 FROM node:20-bookworm-slim AS build
 WORKDIR /app
 COPY package.json package-lock.json* ./
-RUN npm install --omit=dev=false
+RUN npm ci
 COPY tsconfig.json ./
 COPY src ./src
-COPY tests ./tests
-COPY vitest.config.ts ./
-RUN npm run build
+RUN npm run build && npm prune --omit=dev
 
 FROM node:20-bookworm-slim AS runner
 RUN useradd --create-home --uid 10001 nyaya

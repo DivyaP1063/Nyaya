@@ -19,9 +19,10 @@ export type Route = "statute" | "document" | "both";
 
 export function routeQuery(query: string, hasDocs: boolean): Route {
   const q = query.toLowerCase();
+  // Match common references to the session upload ("the pdf", "inside the file", etc.)
   const mentionsDoc =
     hasDocs &&
-    /(this (document|pdf|notice|fir|agreement|judgment)|uploaded|my (file|document)|the (notice|fir))/i.test(
+    /(this|the|my|uploaded)\s+(document|pdf|file|notice|fir|agreement|judgment)|(inside|in)\s+(the\s+)?(document|pdf|file)|contents?\s+of\s+(the\s+)?(document|pdf|file)|what('s| is)\s+(in|inside)\b/i.test(
       q,
     );
   const mentionsStatute = /(section|bns|bnss|sanhita|offence|punishment|form no)/i.test(q);

@@ -1,21 +1,16 @@
 import { Router } from "express";
-import { createReadStream } from "node:fs";
+import { createReadStream, existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
-import { createRequire } from "node:module";
 import path from "node:path";
+import { ZipArchive } from "archiver";
 import { config } from "../config.js";
 import { loadManifest } from "../forms/extract.js";
 
-const createArchive = createRequire(import.meta.url)("archiver") as (
-  format: string,
-  opts?: { zlib?: { level: number } },
-) => {
-  pipe: (s: NodeJS.WritableStream) => void;
-  file: (p: string, o: { name: string }) => void;
-  finalize: () => Promise<void>;
-};
-
 export const formsRouter = Router();
+
+function formsDir(): string {
+  return path.resolve(config.FORMS_OUT_DIR);
+}
 
 formsRouter.get("/forms", async (_req, res) => {
   try {
@@ -51,22 +46,33 @@ formsRouter.get("/forms/search", async (req, res) => {
 });
 
 formsRouter.get("/forms/download-all", async (_req, res) => {
-  const rows = await loadManifest();
-  res.setHeader("Content-Type", "application/zip");
-  res.setHeader("Content-Disposition", 'attachment; filename="bnss-forms.zip"');
-  const zip = createArchive("zip", { zlib: { level: 9 } });
-  zip.pipe(res);
-  for (const r of rows) {
-    zip.file(path.join(config.FORMS_OUT_DIR, r.filename), { name: r.filename });
+  try {
+    const rows = await loadManifest();
+    const dir = formsDir();
+    res.setHeader("Content-Type", "application/zip");
+    res.setHeader("Content-Disposition", 'attachment; filename="bnss-forms.zip"');
+    const zip = new ZipArchive({ zlib: { level: 6 } });
+    zip.on("error", (err: Error) => {
+      if (!res.headersSent) res.status(500).json({ error: err.message });
+      else res.destroy(err);
+    });
+    zip.pipe(res);
+    for (const r of rows) {
+      const abs = path.join(dir, r.filename);
+      if (existsSync(abs)) zip.file(abs, { name: r.filename });
+    }
+    await zip.finalize();
+  } catch (err) {
+    if (!res.headersSent) res.status(500).json({ error: String(err) });
   }
-  await zip.finalize();
 });
 
 formsRouter.get("/forms/:id/download", async (req, res) => {
   const rows = await loadManifest();
   const row = rows.find((r) => r.id === req.params.id || String(r.form_number) === req.params.id);
   if (!row) return res.status(404).json({ error: "not_found" });
-  const abs = path.join(config.FORMS_OUT_DIR, row.filename);
+  const abs = path.join(formsDir(), row.filename);
+  if (!existsSync(abs)) return res.status(404).json({ error: "file_missing" });
   res.setHeader("Content-Type", "application/pdf");
   res.setHeader("Content-Disposition", `attachment; filename="${row.filename}"`);
   createReadStream(abs).pipe(res);
@@ -76,7 +82,8 @@ formsRouter.get("/forms/:id/preview", async (req, res) => {
   const rows = await loadManifest();
   const row = rows.find((r) => r.id === req.params.id);
   if (!row) return res.status(404).json({ error: "not_found" });
-  const abs = path.join(config.FORMS_OUT_DIR, row.filename);
+  const abs = path.join(formsDir(), row.filename);
+  if (!existsSync(abs)) return res.status(404).json({ error: "file_missing" });
   const buf = await readFile(abs);
   res.setHeader("Content-Type", "application/pdf");
   res.send(buf);

@@ -50,6 +50,9 @@ describe("router", () => {
 
   it("routes document questions", () => {
     expect(routeQuery("summarise this uploaded notice", true)).toBe("document");
+    expect(routeQuery("what is inside the pdf", true)).toBe("document");
+    expect(routeQuery("what is in the file", true)).toBe("document");
     expect(routeQuery("does this notice comply with section 35 BNSS?", true)).toBe("both");
+    expect(routeQuery("what is inside the pdf", false)).toBe("statute");
   });
 });
